@@ -1,0 +1,36 @@
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at top, rgba(16, 185, 129, 0.18), transparent 20%),
+    linear-gradient(180deg, #020617 0%, #0f172a 100%);
+  color: #e2e8f0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.container {
+  max-width: 1120px;
+}
+
+.glass-card {
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  backdrop-filter: blur(20px);
+}
+
+.card-highlight {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.form-drawer {
+  transform: translateX(110%);
+}
+
+.form-drawer.open {
+  transform: translateX(0);
+}

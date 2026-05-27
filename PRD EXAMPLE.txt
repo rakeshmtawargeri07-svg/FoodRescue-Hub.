@@ -1,0 +1,44 @@
+### Target Users
+
+* **Food Donors:** Hostel wardens, college mess managers, restaurant owners, and hotel catering staff who handle unpredictable daily food surpluses.
+* **Food Receivers (NGOs):** Structured charities, food banks, and non-profits with designated distribution centers and large transport vehicles (vans/trucks).
+* **Food Receivers (Persons):** Individual citizen volunteers, students, and local samaritans using personal transport (bikes/scooters) to run hyper-local deliveries.
+
+### Core Features
+
+* **Dual-Track Authentication System:** Distinct signup pathways that tailor user experiences specifically for Donors or Receivers (further split into NGO vs. Volunteer).
+* **Real-Time Broadcast & Atomic Locking:** Instant push notification blasts to all local receivers whenever food is logged; the moment one user accepts, the request instantly locks and terminates for everyone else to prevent double-bookings.
+* **Cargo Volume Matching Toggles:** Quick-tap entry sizes (Small, Medium, Large) that filter listings out of independent volunteer feeds if the payload requires commercial vehicular transit.
+* **Secure Handover Loop:** Required 4-digit OTP matching at kitchen pickup and a mandatory live photo confirmation at the drop-off shelter to guarantee custody tracking and legal liability protection.
+* **Gamified Reward Engine:** An interactive dashboard where donors accumulate "Impact Points" per kilogram saved, feeding into a public local leaderboard for recognition.
+
+### Nice-to-Have Features
+
+* **Automated SLA Penalty System:** A background service tracking active collection countdown timers that triggers account strikes or temporary suspensions for continuous "no-show" claims.
+* **Freshness Auto-Expiry Guardrails:** System logic that reads the input preparation times and automatically purges listings from active feeds 2 hours prior to estimated food spoilage.
+* **Predictive Donation Hotspot Mapping:** An analytical interface plotting high-density surplus nodes over time, allowing NGOs to pre-stage transport closer to active locations.
+
+### User Stories
+
+* *As a Hostel Mess Manager*, I want to log surplus food in under 30 seconds using simplified size presets so that I can divert food from the landfill without delaying my kitchen cleanup routine.
+* *As an Independent Volunteer with a motorcycle*, I want to filter out large-volume requests so that I only see local, bag-sized food donations that I can safely transport on my two-wheeler.
+* *As an NGO Coordinator*, I want an immediate real-time alert for large buffet surpluses so that I can dispatch our logistics van to clean out a commercial location before the food expires.
+
+### Success Metrics
+
+* **Claim Rate:** Greater than 85% of all broadcasted food alerts successfully accepted by a receiver network.
+* **Time-to-Accept:** An average marketplace claim speed of less than 7 minutes from initial donor posting.
+* **Fulfillment Rate:** Greater than 95% of claimed food moving successfully from OTP-verified pickup to photo-verified drop-off.
+
+---
+
+## Project Overview Table
+
+| Section | Example |
+| --- | --- |
+| **App Name** | FoodRescue Hub |
+| **Tagline** | Turn Excess into Impact |
+| **Problem** | Institutional kitchens throw away perfectly edible food daily due to unpredictable consumption habits and zero instant communication channels with local distribution networks. |
+| **Users** | Kitchen Managers (Hostels/Restaurants), NGOs, and Independent Volunteers |
+| **Features** | Live food feed, atomic transaction locking, cargo size filtering, OTP/Photo proof, and impact leaderboards |
+| **Success Metric** | >85% of all listed food successfully claimed and safely delivered to communities in need |

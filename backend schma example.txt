@@ -1,0 +1,222 @@
+Switching your backend to **MySQL** is a fantastic choice for a core engineering project! It proves you understand relational integrity and database normalization.
+
+Just a quick peer-to-peer engineering heads-up: unlike cloud tools like Supabase that have built-in WebSockets, a traditional MySQL database doesn't stream updates directly to a browser out of the box. To make MySQL "real-time," we pair it with **Socket.io** on our Node.js server. When your server modifies data in MySQL, it simultaneously flashes an event over a WebSocket to your frontend users instantly.
+
+Here is your complete, production-ready MySQL Backend Schema and the real-time concurrency strategy.
+
+---
+
+## 🗄️ MySQL Database Schema (DDL Script)
+
+Run this SQL script in your MySQL Workbench, phpMyAdmin, or terminal to build out the relational infrastructure for **FoodRescue Hub**:
+
+```sql
+CREATE DATABASE IF NOT EXISTS foodrescue_hub;
+USE foodrescue_hub;
+
+-- 1. PROFILES TABLE (User Accounts & Roles)
+CREATE TABLE profiles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    user_role ENUM('donor', 'ngo', 'volunteer') NOT NULL,
+    organization_name VARCHAR(255) NOT NULL,
+    impact_points INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 2. DONATIONS TABLE (Surplus Food Listings)
+CREATE TABLE donations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    donor_id INT NOT NULL,
+    description TEXT NOT NULL,
+    cargo_size ENUM('small', 'medium', 'large') NOT NULL,
+    status ENUM('available', 'claimed', 'picked_up', 'completed', 'breached') DEFAULT 'available',
+    
+    -- 2-Stage Location Visibility Fields
+    general_area VARCHAR(255) NOT NULL,          -- Visible to everyone on the open feed
+    precise_address TEXT NOT NULL,                -- Hidden until claimed
+    donor_phone VARCHAR(20) NOT NULL,             -- Hidden until claimed
+    
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (donor_id) REFERENCES profiles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 3. CLAIMS TABLE (Logistics, Atomic Tracking & Security OTP)
+CREATE TABLE claims (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    donation_id INT NOT NULL UNIQUE,              -- UNIQUE ensures a 1-to-1 lock on the donation
+    receiver_id INT NOT NULL,
+    pickup_otp VARCHAR(4) NOT NULL,
+    claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,                -- Handles the 45-minute SLA calculation
+    FOREIGN KEY (donation_id) REFERENCES donations(id) ON DELETE CASCADE,
+    FOREIGN KEY (receiver_id) REFERENCES profiles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+```
+
+---
+
+## 📊 Relational Schema Breakdown
+
+### 1. `profiles`
+
+Stores credential hashes, target system personas, and gamified point scales.
+
+| Column Name | Data Type | Constraints | Purpose |
+| --- | --- | --- | --- |
+| `id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each system user. |
+| `user_role` | ENUM | 'donor', 'ngo', 'volunteer' | Gateway flag used for conditional navigation routing. |
+| `impact_points` | INT | DEFAULT 0 | Gamification index driven by completed pick-ups. |
+
+### 2. `donations`
+
+Tracks the active lifecycle and multi-tier spatial access bounds of food supplies.
+
+| Column Name | Data Type | Constraints | Purpose |
+| --- | --- | --- | --- |
+| `status` | ENUM | 'available' $\rightarrow$ 'completed' | Tracks operational state transformations. |
+| `general_area` | VARCHAR | NOT NULL | Publicly broadcasted neighborhood identifier. |
+| `precise_address` | TEXT | NOT NULL | Masked payload query string released only to the carrier. |
+
+### 3. `claims`
+
+The structural integration table mapping transit vehicles to active pick-up cycles.
+
+| Column Name | Data Type | Constraints | Purpose |
+| --- | --- | --- | --- |
+| `donation_id` | INT | UNIQUE, FOREIGN KEY | Structural lock ensuring data can't be double-booked. |
+| `pickup_otp` | VARCHAR | NOT NULL | Secure 4-digit code needed to authorize handovers. |
+
+---
+
+## ⚡ How the Real-Time Layer Works (MySQL + Socket.io)
+
+Since MySQL is passive, your Node.js Express application acts as the real-time coordinator using this exact lifecycle sequence:
+
+```text
+[Donor Frontend] ──► POST /api/donate ──► [Node.js Server] ──► Writes to MySQL
+                                                 │
+                                                 ▼ (Simultaneous Server Action)
+                                          io.emit('new_donation') ──► Pushed over WebSockets
+                                                                           │
+                                                                           ▼
+                                                                   [Receiver Frontend]
+                                                                   (Card renders live!)
+
+```
+
+### Handling the Concurrency Collision (Atomic Locking)
+
+If two volunteers click "Accept Pickup" at the same split second, you cannot rely on frontend speed. You must use MySQL's internal row-locking mechanisms to decide the absolute winner.
+
+When a receiver tries to claim food, your backend server should run this specific query:
+
+```sql
+UPDATE donations 
+SET status = 'claimed' 
+WHERE id = ? AND status = 'available';
+
+```
+
+> 💡 **Developer Logic:** This is an atomic write! MySQL's core engine naturally prioritizes whichever query reached the CPU first. If User A gets there a millisecond earlier, their query updates the row. When User B's query arrives immediately after, the `WHERE status = 'available'` check fails because the status is already `'claimed'`. The query returns **0 affected rows**. Your backend catches that zero, cancels the operation, and alerts User B of the conflict!
+
+---
+Here are the architectural and structural diagrams for the **FoodRescue Hub** MySQL backend. These diagrams illustrate both how your physical data tables link together (ER Diagram) and how data flows in real time between your server, database, and client apps (System Architecture).
+
+---
+
+## 1. System Architecture & Real-Time Data Flow
+
+This diagram maps out how a standard request travels through your system and how **Socket.io** bridges the gap to turn your passive MySQL database into an instant, live network broadcaster.
+
+```text
+  [ DONOR CLIENT ] 
+         │
+         ▼ (1) HTTP POST: /api/donate (Payload: Food details + precise location)
+  ┌────────────────────────────────────────────────────────────────────────┐
+  │                        NODE.JS / EXPRESS SERVER                        │
+  │                                                                        │
+  │   (2) Validates & Sanitizes Data ──► Generates 4-digit Pickup OTP      │
+  └──────────────────────────────────┬─────────────────────────────────────┘
+                                     │
+         ┌───────────────────────────┴───────────────────────────┐
+         ▼ (3) SQL INSERT Statement                              ▼ (5) Socket.io Broadcast
+  ┌──────────────────────────────┐                       ┌──────────────────────────────┐
+  │        MySQL DATABASE        │                       │       SOCKET.IO ENGINE       │
+  │       (InnoDB Engine)        │                       │   (Active WebSocket Hub)     │
+  └──────────────┬───────────────┘                       └──────────────┬───────────────┘
+                 │                                                      │
+                 ▼ (4) Confirmation                                     ▼ (6) Live PUSH: 'new_donation'
+  ┌──────────────────────────────┐                       ┌──────────────────────────────┐
+  │ Rows Written & Locked        │                       │      [ RECEIVER CLIENTS ]    │
+  │ Status = 'available'         │                       │   • Strips precise data      │
+  └──────────────────────────────┘                       │   • Renders card instantly   │
+                                                         └──────────────────────────────┘
+
+```
+
+### The Real-Time Step-by-Step Loop
+
+1. **The Trigger:** The Donor posts excess food. A standard HTTP request hits your Express server.
+2. **The Processing:** The server prepares the data, strips out dangerous characters, and creates a unique code for the `pickup_otp` field.
+3. **The Storage:** The data is pushed into MySQL. The table naturally stores both the broad area string and the hidden exact room address.
+4. **The Event:** The moment MySQL confirms the write was successful, your Node server triggers `io.emit()`.
+5. **The Broadcast:** Socket.io pushes a WebSocket message directly to all open receiver screens simultaneously. **No page refresh required.**
+
+---
+
+## 2. Database Entity-Relationship (ER) Diagram
+
+This diagram displays your MySQL table structural layout, column properties, and relational constraints.
+
+```text
+    +----------------------------------+
+    |             profiles             |
+    +----------------------------------+
+    | PK | id (INT, AUTO_INCREMENT)    | <──────────┐
+    |    | email (VARCHAR, UNIQUE)     |            │
+    |    | password_hash (VARCHAR)     |            │ (1-to-Many)
+    |    | user_role (ENUM)            |            │ A donor user can post
+    |    | organization_name (VARCHAR) |            │ multiple food batches.
+    |    | impact_points (INT)         |            │
+    +----------------------------------+            │
+                     │                              │
+                     │ (1-to-Many)                  │
+                     │ An NGO or Volunteer user     │
+                     │ can claim multiple batches.  │
+                     v                              │
+    +----------------------------------+            │
+    |              claims              |            │
+    +----------------------------------+            │
+    | PK | id (INT, AUTO_INCREMENT)    |            │
+    | FK | donation_id (INT, UNIQUE)   | ──┐        │
+    | FK | receiver_id (INT)           | ──┼────────┘
+    |    | pickup_otp (VARCHAR)        |   │
+    |    | claimed_at (TIMESTAMP)      |   │
+    |    | expires_at (TIMESTAMP)      |   │ (1-to-1 Lock)
+    +----------------------------------+   │ The UNIQUE constraint on
+                                           │ donation_id prevents two users
+                                           │ from claiming the same row.
+                                           v
+    +----------------------------------+
+    |            donations             |
+    +----------------------------------+
+    | PK | id (INT, AUTO_INCREMENT)    |
+    | FK | donor_id (INT)              |
+    |    | description (TEXT)          |
+    |    | cargo_size (ENUM)           |
+    |    | status (ENUM)               |
+    |    | general_area (VARCHAR)      | ──► (Stage 1 Public View)
+    |    | precise_address (TEXT)      | ──► (Stage 2 Hidden View)
+    |    | donor_phone (VARCHAR)       | ──► (Stage 2 Hidden View)
+    |    | created_at (TIMESTAMP)      |
+    +----------------------------------+
+
+```
+
+### Critical Database Integrity Gates
+
+* **The Atomic Lock (`claims.donation_id` UNIQUE):** Making the foreign key `donation_id` **UNIQUE** inside your `claims` table functions as your primary system protection guardrail. If two drivers attempt to claim a batch concurrently, MySQL will explicitly reject the second write database operation with a duplicate key error, completely isolating your logistics layer from double-booking glitches.
+* **Cascading Deletions (`ON DELETE CASCADE`):** If an institution deletes their organizational profile, all corresponding active donation entries and logistical claim histories are cleaned out automatically to keep your environment free of orphaned row fragments.

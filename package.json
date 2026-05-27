@@ -1,0 +1,17 @@
+{
+  "name": "foodrescue-hub",
+  "version": "0.1.0",
+  "description": "FoodRescue Hub prototype following the provided app flow and realtime donation claim instructions.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.35.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  }
+}

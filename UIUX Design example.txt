@@ -1,0 +1,94 @@
+Here is the comprehensive **UI/UX Design Brief** for **FoodRescue Hub**. This document translates your PRD, TRD, and the newly updated 2-Stage Location Visibility App Flow into a crisp, high-performance visual design system.
+
+---
+
+# UI/UX Design Brief: FoodRescue Hub
+
+### Design Vibe & Philosophy
+
+The overall design language is **"High-Trust Performance Utility."** Because this platform handles urgent logistics (rescuing food before it spoils) and requires strict security protocols, the interface deliberately moves away from typical "charity/non-profit" aesthetics (which often use soft pastels or playful illustrations).
+
+Instead, it mimics high-performance engineering tools like **Linear** or **Vercel**: dark mode by default, sharp borders, high data density, and neon status accents that project real-time reliability and technical precision.
+
+---
+
+## 1. Color Palette Tokens (Tailwind System)
+
+The color choices maximize readability in high-stress, low-light environments (like a commercial kitchen or a delivery van at night) while visually reinforcing active states.
+
+| Token Name | Hex Code | Tailwind Class | Architectural Application |
+| --- | --- | --- | --- |
+| **Deep Slate** (Base) | `#0f172a` | `bg-slate-900` | Global infinite canvas layer background. |
+| **Translucent Glass** | `rgba(30,41,59,0.4)` | `bg-slate-800/40` | Surface layer for dashboard cards and containers. |
+| **Neon Emerald** | `#10b981` | `text-emerald-400` | Primary action buttons, active tickers, success states. |
+| **Muted Mint** | `#34d399` | `text-emerald-500` | Secondary indicators, timers, and verification badges. |
+| **Charcoal Border** | `#1e293b` | `border-slate-800` | Subtle UI divider lines separating modules. |
+| **Warning Crimson** | `#ef4444` | `text-red-500` | SLA breach alerts, invalid OTP inputs, lockout penalties. |
+
+---
+
+## 2. Typography Hierarchy
+
+The typography system relies entirely on the **Inter** sans-serif font family, loaded via Google Fonts CDN. It prioritizes geometric clarity over decorative flair.
+
+* **Primary Headers (Hero/Landing):** `font-extrabold text-5xl md:text-7xl tracking-tight`. Built to capture immediate attention with a high-contrast gradient blend from Neon Emerald to Mint.
+* **Section Headers (Dashboards):** `font-bold text-xl tracking-wide`. Used on container elements to anchor the eye.
+* **Data Labels / Counters:** `font-mono font-bold text-5xl`. Monospaced formatting used for Impact Points and countdown timers to prevent UI shifting as digits change dynamically.
+* **Micro-Labels:** `font-semibold text-xs tracking-wider uppercase text-slate-400`. Used on input field headers and metadata points.
+
+---
+
+## 3. Component Design & Layout Tokens
+
+```text
++-------------------------------------------------------------+
+|  [Bento Module: Glassmorphic Panel]                        |
+|  Border-radius: 16px (rounded-2xl)                          |
+|  Border-weight: 1px (border-slate-800)                     |
+|  Background: bg-slate-800/40 backdrop-blur-md              |
++-------------------------------------------------------------+
+
+```
+
+### Layout Architecture: The Bento Grid
+
+Dashboards must utilize a strict **Bento Box structure** (modular panels of varying grid spans locked together cleanly). All blocks are separated using a uniform **`gap-6` (24px)** spacer matrix to give the dense interface breathing room.
+
+### Interactive Elements & Radii
+
+* **Borders & Panels:** Wrapped inside `rounded-2xl` (16px) bounding clips to soften the dark aesthetic.
+* **Interactive Controls (Buttons/Inputs):** Standardized to `rounded-xl` (12px) targets.
+* **Touch Targets:** On mobile layouts, interactive items maintain a minimum height of **`py-3` (48px)** to support precise, fast taps by field volunteers wearing gloves or moving quickly.
+
+---
+
+## 4. Visual Treatments for the 2-Stage Location Visibility
+
+Because your App Flow dictates strict data security gating, the UI components must dynamically alter their style based on the listing state:
+
+### Stage 1 Visual State: Open Marketplace Card (`status == 'available'`)
+
+* **The Address Component:** Rendered inside a muted slate badge (`bg-slate-950 text-slate-400`). The icon displays a blurred radar ping icon rather than a map pin. Text reads: *"Origin: Hostel Zone Complex (Approx. 2.4km away)"*.
+* **Primary Action Target:** A solid green button pulsing slightly with a box-shadow glow effect (`shadow-[0_0_15px_rgba(16,185,129,0.3)]`) marked **"Accept Pickup"**.
+* **Disabled Targets:** Map tracking modules are completely hidden or substituted with an empty grid state layout to prevent unauthorized navigation.
+
+### Stage 2 Visual State: Active Carrier Tracker Card (`status == 'claimed'`)
+
+* **The Address Component (The Morph Effect):** The moment the claim is approved, the card undergoes a smooth layout state morph. The badge flashes green and expands to reveal precise, high-contrast typography: *"Location Unlocked: Hostel Block-A, 2nd Floor Kitchen, Service Lift 3"*.
+* **Primary Action Target:** The button transforms into a dual-purpose console. It shifts to a dark slate background displaying a ticking live count down timer (`Claimed! (45:00)`).
+* **Revealed Utilities:** Two micro-utility icon buttons animate into view seamlessly:
+1. **Map Trigger:** Links directly out to geo-coordinates.
+2. **Dialer Trigger:** Reveals the kitchen manager's hidden phone number with a call protocol trigger.
+
+
+
+---
+
+## 5. Micro-Interactions & Behavioral Logic
+
+* **The Real-Time Ingest Flash:** When a donor broadcasts a new batch, the incoming card doesn't just appear out of nowhere on the receiver feed. It initializes with a brief `duration-500` CSS fade-in transition and a subtle emerald border highlight that stays illuminated for 3 seconds before normalizing.
+* **The Conflict Intercept Overlay:** If a user loses an atomic lock competition, the interface halts. The card fades to 30% opacity, a small crimson padlock icon animates into the center of the button, and a temporary banner glides in from the top edge explaining the collision error state.
+
+---
+
+Now that your visual design tokens, font weights, layout targets, and dynamic location states are cleanly codified, we have a complete set of product blueprints.

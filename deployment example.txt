@@ -1,0 +1,255 @@
+# FoodRescue Hub: Master Engineering Specification & Blueprint
+
+This is the fully consolidated, synchronized master blueprint for **FoodRescue Hub**. It integrates your PRD, TRD, App Flow, MySQL Database Schema, 2-Stage Privacy Architecture, UI/UX Design System, Implementation Plan, and Vercel Deployment guidelines into a single reference document.
+
+You can copy and paste this entire document directly into any advanced AI coding assistant (like Cursor, Lovable, Bolt, or v0) to generate your full-stack codebase cleanly without context drift.
+
+---
+
+## 1. System Architecture & Technology Stack
+
+* **Frontend Environment:** Vanilla HTML5, Tailwind CSS (via CDN), and Vanilla JavaScript (ES6+).
+* **Backend Engine:** Node.js with Express framework.
+* **Database Management:** MySQL (with InnoDB engine to enforce relational integrity and row-level locking).
+* **Real-Time Synchronization Layer:** WebSockets via **Socket.io** bridging your passive MySQL instances to client frontends.
+* **Hosting Architecture:** Decoupled deployment model. Static client-side routing hosted on **Vercel** edge servers; Node.js/Express state machine hosted on a backend cloud environment (e.g., Railway).
+
+---
+
+## 2. Production MySQL Database Schema (DDL)
+
+Run this SQL script inside your database manager to build out the relational infrastructure:
+
+```sql
+CREATE DATABASE IF NOT EXISTS foodrescue_hub;
+USE foodrescue_hub;
+
+-- 1. PROFILES TABLE (User Accounts, Core Roles & Gamification Metrics)
+CREATE TABLE profiles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    user_role ENUM('donor', 'ngo', 'volunteer') NOT NULL,
+    organization_name VARCHAR(255) NOT NULL,
+    impact_points INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 2. DONATIONS TABLE (Surplus Food Items with Built-in 2-Stage Privacy Masking)
+CREATE TABLE donations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    donor_id INT NOT NULL,
+    description TEXT NOT NULL,
+    cargo_size ENUM('small', 'medium', 'large') NOT NULL,
+    status ENUM('available', 'claimed', 'picked_up', 'completed', 'breached') DEFAULT 'available',
+    
+    -- 2-Stage Location Visibility Fields
+    general_area VARCHAR(255) NOT NULL,          -- Stage 1: Publicly viewable on the open feed
+    precise_address TEXT NOT NULL,                -- Stage 2: Locked down; visible only to the assigned carrier
+    donor_phone VARCHAR(20) NOT NULL,             -- Stage 2: Locked down; visible only to the assigned carrier
+    
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (donor_id) REFERENCES profiles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 3. CLAIMS TABLE (Logistics Execution, Concurrency Locks & Token Handshakes)
+CREATE TABLE claims (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    donation_id INT NOT NULL UNIQUE,              -- UNIQUE prevents race-condition double-bookings
+    receiver_id INT NOT NULL,
+    pickup_otp VARCHAR(4) NOT NULL,               -- 4-digit code required to authorize handovers
+    claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,                -- Tracks the 45-minute service level agreement (SLA) clock
+    
+    FOREIGN KEY (donation_id) REFERENCES donations(id) ON DELETE CASCADE,
+    FOREIGN KEY (receiver_id) REFERENCES profiles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+```
+
+---
+
+## 3. Structural Diagrams & Real-Time Flow
+
+### System Architecture Layout
+
+```text
+  [ DONOR CLIENT ] 
+         │
+         ▼ (1) HTTP POST: /api/donations (Food metrics + location data pair)
+  ┌────────────────────────────────────────────────────────────────────────┐
+  │                        NODE.JS / EXPRESS SERVER                        │
+  │                                                                        │
+  │   (2) Validates Session ──► Generates Secure 4-Digit Pickup OTP        │
+  └──────────────────────────────────┬─────────────────────────────────────┘
+                                     │
+         ┌───────────────────────────┴───────────────────────────┐
+         ▼ (3) SQL INSERT Statement                              ▼ (5) Socket.io Broadcast
+  ┌──────────────────────────────┐                       ┌──────────────────────────────┐
+  │        MySQL DATABASE        │                       │       SOCKET.IO ENGINE       │
+  │       (InnoDB Engine)        │                       │   (Active WebSocket Hub)     │
+  └──────────────┬───────────────┘                       └──────────────┬───────────────┘
+                 │                                                      │
+                 ▼ (4) Confirmation                                     ▼ (6) Live PUSH: 'new_donation'
+  ┌──────────────────────────────┐                       ┌──────────────────────────────┐
+  │ Rows Written & Locked        │                       │      [ RECEIVER CLIENTS ]    │
+  │ Status = 'available'         │                       │   • Strips precise data      │
+  └──────────────────────────────┘                       │   • Renders card instantly   │
+                                                         └──────────────────────────────┘
+
+```
+
+### Relational Entity-Relationship (ER) Mapping
+
+```text
+    +----------------------------------+
+    |             profiles             |
+    +----------------------------------+
+    | PK | id (INT, AUTO_INCREMENT)    | <──────────┐
+    |    | email (VARCHAR, UNIQUE)     |            │
+    |    | password_hash (VARCHAR)     |            │ (1-to-Many Link)
+    |    | user_role (ENUM)            |            │ A individual donor profile
+    |    | organization_name (VARCHAR) |            │ can broadcast multiple listings.
+    |    | impact_points (INT)         |            │
+    +----------------------------------+            │
+                     │                              │
+                     │ (1-to-Many Link)             │
+                     │ An NGO/volunteer can claim   │
+                     │ multiple separate batches.   │
+                     v                              │
+    +----------------------------------+            │
+    |              claims              |            │
+    +----------------------------------+            │
+    | PK | id (INT, AUTO_INCREMENT)    |            │
+    | FK | donation_id (INT, UNIQUE)   | ──┐        │
+    | FK | receiver_id (INT)           | ──┼────────┘
+    |    | pickup_otp (VARCHAR)        |   │
+    |    | claimed_at (TIMESTAMP)      |   │
+    |    | expires_at (TIMESTAMP)      |   │ (Strict 1-to-1 Table Lock)
+    +----------------------------------+   │ The UNIQUE index on donation_id
+                                           │ stops multiple concurrent writes
+                                           │ from matching a single listing.
+                                           v
+    +----------------------------------+
+    |            donations             |
+    +----------------------------------+
+    | PK | id (INT, AUTO_INCREMENT)    |
+    | FK | donor_id (INT)              |
+    |    | description (TEXT)          |
+    |    | cargo_size (ENUM)           |
+    |    | status (ENUM)               |
+    |    | general_area (VARCHAR)      | ──► (Stage 1 View: Public Open Feed)
+    |    | precise_address (TEXT)      | ──► (Stage 2 View: Masked Until Claimed)
+    |    | donor_phone (VARCHAR)       | ──► (Stage 2 View: Masked Until Claimed)
+    |    | created_at (TIMESTAMP)      |
+    +----------------------------------+
+
+```
+
+---
+
+## 4. Comprehensive Application & Privacy Flow
+
+### 1. Dual-Track Authentication
+
+* **Entry (`index.html`):** Marketing splash-page displaying a real-time global payload tracking ticker driven by active database hooks. Clicking **"Get Started"** routes users to `auth.html`.
+* **Gatekeeper Auth (`auth.html`):** Handles client credential collection. Upon form processing, the server evaluates the custom user profile record attributes.
+* **Routing Switch:** If `user_role == 'donor'`, route to `donor.html`. If `user_role == 'ngo'` or `'volunteer'`, route to `receiver.html`.
+* **Security Intercept:** Route middleware evaluates authorization tokens; unauthenticated attempts to manually load dashboard URLs are instantly bounced back to the gateway.
+
+
+
+### 2. The Donor Creation Path (`donor.html`)
+
+1. The client clicks **"+ Log Surplus Food"**, causing an animated right-side overlay form compartment to slide forward into the view canvas.
+2. The operator enters listing descriptions, select-box cargo sizing parameters, and dual location specifications: a high-level **General Area** text description (e.g., *"Hostel Complex Zone-A"*) and a hidden, granular **Precise Address** (e.g., *"Hostel Block-A, Second Floor Kitchen, Service Lift 3"*).
+3. Clicking **"Broadcast Live Request"** executes an internal write command. The entry hits MySQL with `status = 'available'`, closes the menu tray, and clears input variables.
+
+### 3. Real-Time Receiver Delivery Path (2-Stage Security Masking)
+
+* **Stage 1 Visibility (The Open Feed):** When a donor broadcasts, the Express server filters out sensitive attributes. It emits an item profile across Socket.io containing **only** the `general_area`. Active receivers see the card compile onto their dashboards instantly without a page refresh. Map tracking links and telephony protocols are hidden.
+* **The Race-Condition Guard (Atomic Locking):** When a volunteer taps **"Accept Pickup"**, the server executes a strict status validation match query:
+```sql
+UPDATE donations SET status = 'claimed' WHERE id = ? AND status = 'available';
+
+```
+
+
+If two users tap concurrently, MySQL locks the row for the first message context received by the CPU. The first execution returns `1 affected row` (Success). The second execution returns `0 affected rows` (Failure). The losing user's machine intercepts the zero write state, halts processing, renders an alert reading *"Item already claimed by another nearby vehicle"*, and drops the card from view.
+* **Stage 2 Visibility (The Claim Active State):** For the winning carrier context exclusively, the backend unlocks the database record parameters. The client-side card smoothly morphs: the `general_area` text swaps for the `precise_address`, and interactive utility buttons activate to expose direct navigation routes and phone connections. Simultaneously, Socket.io pushes a `delete_card` instruction to all *other* client sessions across the network.
+
+### 4. Verification & Closure Routine
+
+1. The carrier maneuvers to the precise kitchen facility, approaches the manager, and selects **"Open Handover Verification"** on-screen to launch a security modal dialog box.
+2. The donor reads a temporary 4-digit code generated on their interface screen and passes it to the carrier.
+3. The carrier submits the values. If a string mismatch occurs, the interface frames lock up in crimson red and implement an automated **60-second brute-force prevention penalty clock**.
+4. Upon code validation success, the backend flags the database parameters to `status = 'picked_up'`, and alters tracking vectors toward the target non-profit distribution shelter.
+5. Upon drop-off arrival, the carrier captures a mandatory **Live Delivery Confirmation Photo** through the web-browser device interface layer. The system transfers the image asset stream into an asset bucket store, locks the master row to `status = 'completed'`, and triggers a transactional update adding **+100 Impact Points** to the donor profile record.
+
+---
+
+## 5. UI/UX Specification & Styling Brief
+
+* **Design Paradigm:** *High-Trust Performance Utility.* Styled similarly to developer-focused tools like Linear or Vercel. Dark mode by default, sharp boundaries, high-density dashboard layouts, and neon highlights to communicate system precision.
+
+### Tailwind Color Token Palette
+
+* **Base Infinite Canvas:** `bg-slate-900` (`#0f172a`)
+* **Glassmorphic Container Modules:** `bg-slate-800/40 backdrop-blur-md`
+* **Primary Active Highlight / Accent Typography:** `text-emerald-400` (`#10b981`)
+* **SLA Micro Clocks / Verification Badges:** `text-emerald-500` (`#34d399`)
+* **Subtle Layout Boundaries:** `border-slate-800` (`#1e293b`)
+* **Error Indicators / Penalty Closures:** `text-red-500` (`#ef4444`)
+
+### Layout Constraints & Typography
+
+* **Bento Grid Framework:** Dashboards utilize uniform structural panels grouped inside clean multi-column parameters separated by **`gap-6` (24px)** spacer metrics.
+* **Typography Scale:** Uses the geometric sans-serif font family **Inter**. Data counters, point scoring frameworks, and operational clocks are set to a clean **monospaced variant font-weight** (`font-mono`) to stabilize container boundaries and prevent UI layout shifting when values recalculate.
+* **Component Corner Radii:** Master container modules are trimmed inside elegant `rounded-2xl` (16px) clips. Active form field boxes and call-to-action buttons are standardized to `rounded-xl` (12px).
+* **Touch Targets:** On mobile form-factors, interactive items maintain a minimum click bounding frame height of **`py-3` (48px)** to allow fast, accurate touches on the road.
+
+---
+
+## 6. Implementation Strategy & Sprints
+
+### Sprint Sequence Breakdown
+
+1. **Phase 1 (Data Foundation):** Initialize local directory frameworks (`npm init`). Install operational server modules (`express`, `mysql2`, `socket.io`, `dotenv`, `cors`, `bcrypt`). Run the master DDL initialization script inside your active MySQL database engine.
+2. **Phase 2 (Access Controls):** Build authentication route handlers utilizing secure password salt-hashing algorithms (`bcrypt`). Wire up client-side `auth.html` form workflows to accurately parse session states and switch operational pathways based on user metadata profiles.
+3. **Phase 3 (Core API Transactions):** Construct standard REST data routing endpoints. Write the multi-tier atomic transaction query logic to isolate the database from multi-user collision risks.
+4. **Phase 4 (Socket Integration):** Hook Socket.io pipelines directly into Express operational paths. Program frontend Javascript event loops to handle dynamic item listing insertions and feed deletions automatically.
+5. **Phase 5 (Security Masking Logic):** Deploy backend access gate middleware to remove precise coordinates from public broadcast scopes, releasing data blocks *only* to verified, authenticated single-claimant IDs.
+6. **Phase 6 (UI Assembly):** Build the dark-mode Bento Grid layout designs with structural Tailwind classes. Add smooth micro-interactions like slide-in form drawer compartments and active item entry alert animations.
+7. **Phase 7 (Production Deployment):** Upload static asset folders to Vercel edge engines, push server control environments to live hosting services, and verify connection paths over global production networks.
+
+---
+
+## 7. Vercel Configuration Blueprint
+
+To optimize your decoupling architecture and map frontend assets flawlessly onto your live backend, follow these configuration guidelines:
+
+### Multi-Environment Frontend Network Client Configuration
+
+Place this environment detection block at the initialization phase of your user-facing client code (`js/app.js`) to allow seamless context transitions between local verification runs and active cloud infrastructure nodes:
+
+```javascript
+// Automatically establish the correct backend infrastructure base URL target
+const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:3000'                           // Local debugging connection endpoint
+    : 'https://your-backend-engine.up.railway.app';     // Live cloud infrastructure server address
+
+// Instantiate the real-time Socket.io pipeline pointing to our discovered target host
+const socket = io(BACKEND_URL);
+
+```
+
+### Static Asset Deployment Engine Configuration (`vercel.json`)
+
+Drop this configuration file directly into the root level of your static frontend repository. This parameter strips tracking `.html` syntax names from browser location fields, aligning your project with professional production conventions:
+
+```json
+{
+  "cleanUrls": true
+}
+
+```

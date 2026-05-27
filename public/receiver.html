@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FoodRescue Hub — Receiver Feed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="min-h-screen">
+    <main class="container mx-auto px-6 py-12">
+      <div class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+        <div class="max-w-2xl">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-sm uppercase tracking-[0.35em] text-emerald-300">Receiver live feed</p>
+              <h1 class="mt-3 text-4xl font-extrabold text-white">Find pickup requests near you.</h1>
+              <p class="mt-4 text-slate-300">Receive only general pickup locations until you successfully claim a request, then unlock exact details and contact data.</p>
+            </div>
+            <button id="logout-btn" class="rounded-2xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-700 transition">Logout</button>
+          </div>
+        </div>
+        <div class="glass-card rounded-3xl border border-slate-700 p-6">
+          <p class="text-sm uppercase tracking-[0.35em] text-slate-400">Active claim</p>
+          <p id="active-claim-status" class="mt-4 text-slate-300">No active claim yet.</p>
+        </div>
+      </div>
+
+      <section class="mt-10 grid gap-6">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-white">Open donor requests</h2>
+            <p class="mt-2 text-slate-400">Only general area, cargo size, and description appear here until you accept a pickup.</p>
+          </div>
+          <span class="rounded-full bg-slate-800 px-4 py-2 text-sm text-slate-300">Realtime feed</span>
+        </div>
+        <div id="feed-list" class="grid gap-4"></div>
+      </section>
+
+      <section class="mt-10 glass-card rounded-3xl p-8 bg-slate-950/90">
+        <h2 class="text-2xl font-bold text-white">Carrier verification</h2>
+        <p class="mt-3 text-slate-400">Enter the 4-digit pickup OTP after you arrive at the pickup location.</p>
+        <form id="otp-form" class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+          <input id="otp-input" type="text" maxlength="4" placeholder="Enter OTP" class="w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100" />
+          <button id="otp-submit" type="submit" class="rounded-2xl bg-emerald-500 px-6 py-3 text-base font-semibold text-slate-950 hover:bg-emerald-400 transition">Verify Pickup</button>
+        </form>
+        <p id="otp-response" class="mt-3 text-sm text-slate-300"></p>
+      </section>
+
+      <section id="dropoff-section" class="mt-10 hidden glass-card rounded-3xl p-8 bg-slate-950/90">
+        <h2 class="text-2xl font-bold text-white">Drop-off confirmation</h2>
+        <p class="mt-3 text-slate-400">Capture photo evidence at drop-off to complete the delivery.</p>
+        <form id="dropoff-form" class="mt-6 flex flex-col gap-4">
+          <input id="dropoff-photo" type="file" accept="image/*" capture="environment" class="w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100" />
+          <button type="submit" class="rounded-2xl bg-emerald-500 px-6 py-3 text-base font-semibold text-slate-950 hover:bg-emerald-400 transition">Submit Proof</button>
+        </form>
+        <p id="dropoff-response" class="mt-3 text-sm text-slate-300"></p>
+      </section>
+    </main>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="scripts/receiver.js"></script>
+  </body>
+</html>

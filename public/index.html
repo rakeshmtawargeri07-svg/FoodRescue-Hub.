@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FoodRescue Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="min-h-screen">
+    <main class="container mx-auto px-6 py-16">
+      <section class="max-w-4xl mx-auto text-center">
+        <div class="inline-flex rounded-full px-4 py-2 mb-6 bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+          Real-time food rescue logistics built for donors and volunteers
+        </div>
+        <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight text-white">
+          Turn excess food into timely deliveries.
+        </h1>
+        <p class="mt-6 text-lg leading-8 text-slate-300">
+          FoodRescue Hub brings donor kitchens and receiver volunteers together with a secure 2-stage pickup flow, OTP handover, and live claim coordination.
+        </p>
+        <div class="mt-10 flex flex-col sm:flex-row justify-center gap-4">
+          <a href="auth.html" class="inline-flex items-center justify-center rounded-xl bg-emerald-500 px-8 py-4 text-base font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition">
+            Get Started
+          </a>
+          <a href="README.md" class="inline-flex items-center justify-center rounded-xl border border-slate-700 px-8 py-4 text-base font-medium text-slate-200 hover:border-slate-500 transition">
+            View Implementation Notes
+          </a>
+        </div>
+      </section>
+
+      <section class="mt-20 grid gap-6 md:grid-cols-3">
+        <article class="glass-card rounded-3xl p-8">
+          <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Donor Workflow</span>
+          <h2 class="mt-4 text-2xl font-bold text-white">Log surplus items quickly</h2>
+          <p class="mt-3 text-slate-300">Capture general area, exact address, cargo size and broadcast a live pickup request in seconds.</p>
+        </article>
+        <article class="glass-card rounded-3xl p-8">
+          <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Receiver Flow</span>
+          <h2 class="mt-4 text-2xl font-bold text-white">Claim a pickup safely</h2>
+          <p class="mt-3 text-slate-300">Volunteer feeds show only broad area details until a claim is approved and precise location unlocks.</p>
+        </article>
+        <article class="glass-card rounded-3xl p-8">
+          <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Secure Handover</span>
+          <h2 class="mt-4 text-2xl font-bold text-white">Verify and complete delivery</h2>
+          <p class="mt-3 text-slate-300">The carrier must enter a 4-digit OTP, then capture proof of delivery to finalize the transaction.</p>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

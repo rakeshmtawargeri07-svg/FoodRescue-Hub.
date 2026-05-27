@@ -1,0 +1,165 @@
+Here is your complete, production-ready **App Flow & User Navigation Specification** for **FoodRescue Hub**, fully updated to incorporate the **2-Stage Location Visibility Framework** and privacy controls.
+
+---
+
+# FoodRescue Hub: Comprehensive App Flow & Navigation Specification
+
+## 1. Entry & Dual-Track Authentication Flow
+
+```text
+[ index.html ] ──(Click "Get Started")──► [ auth.html ] ──(Login/Signup Verification)
+                                                                    │
+    ┌───────────────────────────────────────────────────────────────┘
+    ▼ (If profile.user_role == 'donor')                 ▼ (If profile.user_role == 'ngo' / 'volunteer')
+[ donor.html ]                                      [ receiver.html ]
+
+```
+
+### Screen 1: Landing Page (`index.html`)
+
+* **User Action:** The user arrives at the platform homepage.
+* **UI Components Viewable:** Value proposition hero header, a text ticker displaying real-time food saved, and a primary **"Get Started"** call-to-action (CTA) button.
+* **Navigation Trigger:** Clicking **"Get Started"** routes the client directly to `auth.html`.
+
+### Screen 2: Authentication Gateway (`auth.html`)
+
+* **User Action:** The user logs in or signs up, selecting their operational tracking account type (`Donor` vs. `Receiver`).
+* **Behind-the-Scenes Logic:** The server checks the authenticated User ID inside the cloud database `profiles` table to read their designated `user_role` state.
+* **Conditional Redirection Paths:**
+* **Path A (Donor):** If `user_role == 'donor'`, the browser automatically loads `donor.html`.
+* **Path B (Receiver):** If `user_role == 'ngo'` or `'volunteer'`, the browser automatically loads `receiver.html`.
+* *Security Guardrail:* Unauthenticated users attempting to access dashboard URLs directly are instantly caught by client-side session tokens and redirected back to `auth.html` with an access alert.
+
+
+
+---
+
+## 2. The Food Donor Operational Flow (`donor.html`)
+
+```text
+[ donor.html Dashboard ] ──► [ Click "+ Log Surplus" ] ──► [ Slide-out Drawer Form ]
+                                                                   │
+                                                                   ▼ (Inputs Details + Location Data)
+                                                           [ Supabase INSERT Trigger ]
+
+```
+
+* **User State:** An institutional kitchen manager (hostel warden, mess operator) logged into their control desk.
+* **UI Components Viewable:** Cumulative Impact Points counter card, regional donation leaderboard module, and a glowing green action button marked **"+ Log Surplus Food"**.
+* **The Posting Action:**
+1. The donor clicks **"+ Log Surplus Food"** $\rightarrow$ The **Form Drawer slides out** from the right margin.
+2. The donor inputs food metrics: description text and a cargo volume size (`Small`, `Medium`, or `Large`).
+3. **Location Input (New):** The donor confirms their **General Area** text (e.g., *"Hostel Zone Block-A"*) and inputs their **Precise Address** (e.g., *"Block-A, 2nd Floor Kitchen, Service Lift 3"*) along with a callback phone number.
+4. The donor clicks **"Broadcast Live Request"**.
+
+
+* **Data & State Changes:** The record is inserted into the Supabase `donations` table, initializing with a default operational state value of `status: 'available'`. The drawer closes, and fields are reset.
+
+---
+
+## 3. The Receiver Real-Time Logistics & Location Flow (`receiver.html`)
+
+```text
+                    [ Donor Submits Broadcast Request ]
+                                    │
+                                    ▼ (Supabase WebSocket INSERT Event)
+               [ Card Renders Instantly on Receiver Feed ]
+               ⚠️ STAGE 1 VISIBILITY: General Area Text Only!
+               ❌ Precise Address, Maps, and Phone Buttons Locked
+                                    │
+                    [ Receiver Clicks "Accept Pickup" ]
+                        (Executes Atomic-Lock Check)
+                                    │
+         ┌──────────────────────────┴──────────────────────────┐
+         ▼ (To All Other Network Users)                        ▼ (To The Winning Carrier Only)
+ [ WebSocket sends DELETE signal ]                    [ Session token unlocks precise data payload ]
+         │                                                     │
+         ▼                                                     ▼
+[ Card vanishes from open feed ]                      ⚠️ STAGE 2 VISIBILITY: FULL UNLOCK!
+                                                      • General text ──► Precise Room Address
+                                                      • Action Button ─► Opens External Navigation Map
+                                                      • Contact Unit ──► Reveals Phone Button
+
+```
+
+* **User State:** Local logistic carrier (NGO driver or independent volunteer) looking at their active marketplace interface.
+* **Stage 1 Visibility (The Open Feed):**
+* When a card is pushed via WebSockets to the feed, the server **hides** all sensitive values.
+* The receiver sees a broad location tag: **"Origin: Hostel Zone (Within 5km)"**.
+* The *View Map* and *Call Donor* buttons are completely disabled, preventing unauthorized crowds or safety risks at the kitchen site.
+
+
+* **The Atomic-Lock Transaction Action:**
+1. The receiver identifies an allocation batch card and clicks **"Accept Pickup"**.
+2. The backend confirms the row item is still flagged as `status: 'available'`. The engine updates the row status immediately to `status: 'claimed'` and links it exclusively to this receiver’s specific Account ID.
+3. **Real-Time Sync Multiplier:** Simultaneously, a real-time database `UPDATE` listener fires an event to all *other* active receiver screens, instantly **deleting that card from their screens entirely** to prevent duplicate pickups.
+
+
+* **Stage 2 Visibility (The Active Claim):**
+* The moment the server verifies that this specific receiver won the claim, a secure data payload containing the precise data coordinates is released exclusively to their device.
+* The broad location text on their card smoothly morphs into: **"Location Unlocked: Hostel Block-A, 2nd Floor Kitchen, Service Lift 3"**.
+* The **"Open Navigation Map"** and **"Contact Kitchen"** communication buttons instantly turn active.
+
+
+
+---
+
+## 4. Handover & Closure Loop
+
+```text
+[ Active Claim Card Tracker ] ──► [ Arrive at Kitchen Location ] ──► [ Handover Validation Dialog ]
+                                                                              │
+                                                                              ▼
+                                                                  [ Input 4-Digit Verification OTP ]
+                                                                              │
+                                       ┌──────────────────────────────────────┴──────────────────────────────────────┐
+                                       ▼ (Matches Stored Database Key)                                               ▼ (Key Mis-match)
+                        [ Unlock Payload State to 'picked_up' ]                                      [ Lock Input for 60 Seconds ]
+                                       │                                                                             (Anti-Brute Force Protection)
+                                       ▼ (Arrive at Drop-Off Shelter)
+                        [ Capture Mandatory Live Photo Proof ]
+                                       │
+                                       ▼ (Submit Finalization Request)
+                        [ State: 'completed' ──► Increment Donor Impact Points ]
+
+```
+
+* **User State:** The successful carrier’s interface locks onto an **Active Tracking Module** displaying an active 45-minute countdown clock.
+* **The Pickup Validation Routine:**
+1. The carrier arrives at the precise kitchen room location, taps **"Open Handover Verification"**, and a modal password dialog appears.
+2. The kitchen manager provides a temporary 4-digit code generated on their donor screen.
+3. The carrier enters the digits. The backend compares the input string directly against the database `pickup_otp` variable.
+4. **Error Path:** If the numbers do not match, the application locks input submission capability for 60 seconds to prevent brute-force cracking attempts.
+5. **Success Path:** Upon verification success, the system changes the record mapping state parameters to `status: 'picked_up'`. The countdown timer stops, and the interface displays directional guidelines toward the targeted non-profit delivery shelter.
+
+
+* **The Finalization Route:**
+1. The carrier unloads the food cargo at the local shelter.
+2. The interface prompts an execution gate: **"Capture Mandatory Drop-off Photo Proof"**. The carrier snaps a verification picture through the browser camera context.
+3. The image is uploaded into a secure cloud storage bucket, and the transaction row shifts to its final lifecycle architecture: `status: 'completed'`.
+4. A database hook fires: the donor’s profile record is updated, adding **+100 Impact Points**, instantly updating their rank on the regional public dashboard leaderboard.
+
+
+
+---
+
+## Important Screens Summary Matrix
+
+| Screen | Primary Access Role | Data Visibility Mode | Core Interaction Target |
+| --- | --- | --- | --- |
+| **Landing Page** (`index.html`) | Public / Guest | Static Marketing Cache | "Get Started" Redirection |
+| **Auth Gateway** (`auth.html`) | Public / Guest | Session Token Restricted | Profile Role Assignment Matrix |
+| **Donor Hub** (`donor.html`) | Authenticated Donors Only | Private Business Data View | Slide-out Multi-Field Food Logging Drawer |
+| **Receiver Feed** (`receiver.html`) | Authenticated Receivers Only | **Stage 1 Visibility:** Encrypted precise parameters; displays general region strings. | Real-time WebSocket Card Ingestion & Atomic "Accept Pickup" Trigger |
+| **Active Tracker** (`receiver.html` overlay) | Assigned Carrier Only | **Stage 2 Visibility:** Full unlock of exact room locations, direct dial buttons, and map routing. | 4-Digit OTP Handover Verification & Camera Ingest Upload Frame |
+
+---
+
+### Navigation Error Handling Cheat Sheet
+
+* **The Concurrency Collision:** If two users tap "Accept Pickup" at the exact same millisecond, the backend checks who hit the server first. The winning user gets the precise location unlock. The losing user's frontend intercepts the interaction, stops navigation, drops a warning overlay reading *"Transaction Conflict: This food has already been claimed by another nearby vehicle,"* and deletes the card from their feed.
+* **The SLA Breach:** If the carrier fails to reach the verification step before the 45-minute countdown clock hits zero, the card shifts into a `breached` state, alerts the donor to re-list the item, and flags the carrier profile for manual verification.
+
+---
+
+Now that your entire architectural and navigation blueprint is fully updated, are you ready to generate the final master file structure code or move straight to setting up your Supabase database configurations?
