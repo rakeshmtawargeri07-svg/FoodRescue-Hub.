@@ -33,4 +33,4 @@ This workspace contains a prototype implementation of the FoodRescue Hub website
 
 - The backend uses the Supabase service role key on the server side to perform inserts and updates.
 - `profiles`, `donations`, and `claims` are stored in Supabase Postgres.
-- Socket.io is still used for real-time donation events.
+- Socket.io is still used for real-time donation events.  
